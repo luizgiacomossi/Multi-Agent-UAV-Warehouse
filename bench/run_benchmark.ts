@@ -44,6 +44,8 @@ const HELP = `Usage: npm run bench -- [options]
   --battery <n>       battery capacity per drone
   --drain <x>         battery drain multiplier (1 = nominal β_fly / β_hover)
   --no-return         do not return to the base between tasks (lets drones use charging stations)
+  --no-energy-check   ablation: assign pallets without the energy check of the allocation (Eq. 14)
+  --recharge-threshold <pct>  baseline: replace the energy check by a fixed rule (take tasks while battery >= pct %)
   --workers <n|auto>  scenarios run in parallel child processes (default 1; auto = cores - 1).
                       Mission metrics are identical for any count, planning time is not
   --out <dir>         output directory`;
@@ -88,6 +90,8 @@ function parseArgs(argv: string[]): CliOptions {
         break;
       }
       case '--no-return': options.overrides.roundTrip = false; break;
+      case '--no-energy-check': options.overrides.energyCheck = false; break;
+      case '--recharge-threshold': options.overrides.rechargeThreshold = Number(needValue()); break;
       case '--battery': options.overrides.batteryCapacity = Number(needValue()); break;
       case '--drain': options.overrides.drainMultiplier = Number(needValue()); break;
       case '--grids': {

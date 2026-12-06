@@ -65,6 +65,26 @@ export class CostModel {
     return nominal * drain;
   }
 
+  /**
+   * Whether the allocation applies the energy part of Equation 14. Off only for the ablation of the
+   * energy check (bench --no-energy-check): pallets are then assigned on payload alone.
+   */
+  static energyCheck = true;
+
+  /**
+   * Baseline for the energy check (bench --recharge-threshold): when set, the battery part of
+   * Equation 14 is replaced by a fixed rule that accepts any task while the battery is at least this
+   * share of the capacity (0 to 1). Below it the drone gets no task and goes to charge.
+   */
+  static rechargeThreshold: number | null = null;
+
+  /** The battery part of the feasibility check, for the energy requirement `e_req`. */
+  static batteryAllows(drone: Agent, e_req: number): boolean {
+    if (this.rechargeThreshold !== null) return this.getDroneCurrentBattery(drone) >= this.rechargeThreshold * drone.maxBattery;
+    if (!this.energyCheck) return true;
+    return this.getDroneCurrentBattery(drone) >= e_req + MATH_CONSTANTS.DELTA_SAFE;
+  }
+
   /** The energy part of Equation 14: the battery covers the requirement plus the safety margin. */
   static isAffordable(battery: number, e_req: number): boolean {
     return battery >= e_req + MATH_CONSTANTS.DELTA_SAFE;
@@ -86,12 +106,7 @@ export class CostModel {
     }
     
     // 2. Check Strict Safety Margin constraint
-    const currentBattery = this.getDroneCurrentBattery(drone);
-    if (currentBattery < e_req + MATH_CONSTANTS.DELTA_SAFE) {
-      return false;
-    }
-    
-    return true;
+    return this.batteryAllows(drone, e_req);
   }
 
   /**
@@ -122,10 +137,7 @@ export class CostModel {
     }
     
     // Multi-task flight safety margin
-    const currentBattery = this.getDroneCurrentBattery(drone);
-    if (currentBattery < e_req + MATH_CONSTANTS.DELTA_SAFE) return false;
-    
-    return true;
+    return this.batteryAllows(drone, e_req);
   }
 
   /**

@@ -50,6 +50,10 @@ export interface BenchmarkPlan {
   /** Cluster radii and maximum cluster sizes. Varied only for the Cluster allocation, the other modes run once with the first value. */
   clusterRadii: number[];
   clusterSizes: number[];
+  /** Energy check of the allocation (Eq. 14). False only for its ablation: pallets are assigned on payload alone. */
+  energyCheck: boolean;
+  /** Baseline: a fixed recharge threshold in % of capacity that replaces the energy check. Null = Eq. 14. */
+  rechargeThreshold: number | null;
 }
 
 /** One concrete scenario. Every algorithm is run on the same scenario (same seed). */
@@ -103,6 +107,8 @@ const BASE_PLAN: Omit<BenchmarkPlan, 'name'> = {
   drainMultiplier: 1,
   clusterRadii: [5],
   clusterSizes: [3],
+  energyCheck: true,
+  rechargeThreshold: null,
 };
 
 /** Shared by the paper's experiments E1 to E5: every scale crossed with every swarm size, full coverage. */

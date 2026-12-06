@@ -1,4 +1,5 @@
 import { SimulationManager } from '../classes/SimulationManager';
+import { CostModel } from '../classes/CostModel';
 import { CBSPlanner } from '../classes/CBSPlanner';
 import { withSeed } from '../utils/Random';
 import { BenchmarkPlan, ScenarioSpec } from './scenarios';
@@ -102,6 +103,8 @@ export async function runScenario(spec: ScenarioSpec, plan: BenchmarkPlan): Prom
     };
 
     const started = performance.now();
+    CostModel.energyCheck = plan.energyCheck;
+    CostModel.rechargeThreshold = plan.rechargeThreshold === null ? null : plan.rechargeThreshold / 100;
     try {
       const result = await quietly(() => withSeed(spec.seed, () => manager.runPathfinding(
         algorithm,
@@ -127,6 +130,9 @@ export async function runScenario(spec: ScenarioSpec, plan: BenchmarkPlan): Prom
       });
     } catch (e: any) {
       records.push({ ...base, planningMs: performance.now() - started, error: e?.message ?? String(e) });
+    } finally {
+      CostModel.energyCheck = true;
+      CostModel.rechargeThreshold = null;
     }
   }
   return records;
