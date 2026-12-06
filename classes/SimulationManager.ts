@@ -364,6 +364,9 @@ export class SimulationManager {
         );
     }
 
+    /** Counters of the last runPathfinding call, for experiments: planning cycles with at least one due drone, legs planned, and time spent in the path planner. */
+    public lastRunStats = { planningCycles: 0, plannedLegs: 0, planLegMs: 0 };
+
     public async runPathfinding(
         algorithmName: string,
         isRoundTrip: boolean,
@@ -379,6 +382,7 @@ export class SimulationManager {
     ): Promise<{ agents: Drone[], incidents: SimulationIncident[], maxTicks: number, clusters: ClusterVisualization[] }> {
 
         const isAllPalletsMode = missionCompletionMode === 'all-pallets';
+        this.lastRunStats = { planningCycles: 0, plannedLegs: 0, planLegMs: 0 };
         const effectiveMissionCount = isAllPalletsMode
             ? Math.max(this.world.pallets.length, missionCount, 1)
             : missionCount;
@@ -481,6 +485,10 @@ export class SimulationManager {
 
         for (let cycle = 0; cycle < maxLegTries; cycle++) {
             reserveForkliftsUntil(longestPath() + FORKLIFT_LOOKAHEAD_TICKS);
+            // No drone plans or queries a step before its own path end, so the steps before the
+            // earliest path end of the drones still in the mission can be dropped
+            const planning = this.swarm.drones.filter(d => d.mission.state !== 'COMPLETED');
+            if (planning.length > 0) reservedSpaceTime.pruneBefore(Math.min(...planning.map(d => Math.max(0, d.path.length - 1))));
             this.charging.releaseBookings(this.swarm.drones);
 
             // 0. Register active assignment segments at the START of the physical leg
@@ -512,7 +520,13 @@ export class SimulationManager {
             const isDue = (drone: Drone) => drone.path.length - 1 <= eventHorizon;
             const dueSwarm = new Swarm(0);
             dueSwarm.drones = this.swarm.drones.filter(d => d.status !== 'STRANDED' && d.mission.getNextTarget() !== null && isDue(d));
+            const planStarted = performance.now();
             strategy.planLeg(dueSwarm, this.world, 0, reservedSpaceTime, maxAltitude, batteryEnabled);
+            if (dueSwarm.drones.length > 0) {
+                this.lastRunStats.planningCycles++;
+                this.lastRunStats.plannedLegs += dueSwarm.drones.length;
+                this.lastRunStats.planLegMs += performance.now() - planStarted;
+            }
             const plannedIds = new Set(dueSwarm.drones.map(d => d.id));
 
             // B. Update Mission States and Batch Assign using Munkres

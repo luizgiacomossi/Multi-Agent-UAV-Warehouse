@@ -127,7 +127,7 @@ export async function runBenchmarkTests(): Promise<{ passed: number; failed: num
   const [scenario] = expandScenarios(plan);
   const first = await runScenario(scenario, plan);
   const second = await runScenario(scenario, plan);
-  const strip = (records: typeof first) => JSON.stringify(records.map(({ planningMs, ...rest }) => rest));
+  const strip = (records: typeof first) => JSON.stringify(records.map(({ planningMs, planLegMs, ...rest }) => rest));
   assert(first.every(r => r.ok), 'Every strategy completes the scenario', first.map(r => r.error).join('; '));
   assert(strip(first) === strip(second), 'Same scenario seed reproduces identical mission metrics');
   assert(first[1].cbsFallbacks !== undefined && first[0].cbsFallbacks === undefined, 'CBS-only counters are reported for CBS only');
@@ -190,7 +190,7 @@ export async function runBenchmarkTests(): Promise<{ passed: number; failed: num
   // Spreading scenarios over child processes changes nothing but the planning time
   const parallelPlan = { ...PRESETS.quick, algorithms: ['Cooperative', 'CBS'], droneCounts: [2, 4], repetitions: 2 };
   const parallelScenarios = expandScenarios(parallelPlan);
-  const withoutTime = (records: Awaited<ReturnType<typeof runScenarios>>) => JSON.stringify(records.map(({ planningMs, ...rest }) => rest));
+  const withoutTime = (records: Awaited<ReturnType<typeof runScenarios>>) => JSON.stringify(records.map(({ planningMs, planLegMs, ...rest }) => rest));
   const serial = await runScenarios(parallelScenarios, parallelPlan, 1);
   const parallel = await runScenarios(parallelScenarios, parallelPlan, 3);
   assert(serial.length === 8 && withoutTime(serial) === withoutTime(parallel),

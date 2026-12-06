@@ -30,6 +30,11 @@ export const SUMMARY_METRICS = [
   'minChargingSites',
   'cbsNodesExpanded',
   'cbsFallbacks',
+  'cbsJointLegs',
+  'cbsConflictLegs',
+  'planningCycles',
+  'plannedLegs',
+  'planLegMs',
 ] as const satisfies readonly (keyof RunRecord)[];
 
 type SummaryMetric = typeof SUMMARY_METRICS[number];

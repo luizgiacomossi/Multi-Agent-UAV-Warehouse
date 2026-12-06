@@ -36,6 +36,13 @@ export interface RunRecord extends Partial<MissionMetrics> {
   planningMs: number;
   cbsNodesExpanded?: number;
   cbsFallbacks?: number;
+  /** CBS legs planned for two or more drones, and those whose root node had a conflict. */
+  cbsJointLegs?: number;
+  cbsConflictLegs?: number;
+  /** Planning cycles with at least one due drone, legs planned, and time in the path planner (ms). */
+  planningCycles?: number;
+  plannedLegs?: number;
+  planLegMs?: number;
   /** Failed plans of legs to a charging station, summed over drones (each one is a hover and a retry). */
   stationLegFailures?: number;
   /** Recharge jobs given up after repeated failed plans, the drone charging on its dock instead. */
@@ -61,6 +68,8 @@ async function buildScenario(spec: ScenarioSpec, plan: BenchmarkPlan): Promise<S
     const coverage = plan.stationPlacement === 'coverage' ? { capacity: plan.batteryCapacity, drainMultiplier: plan.drainMultiplier } : undefined;
     manager.generateWorld('Warehouse', gridSize, spec.chargingSites - 1, true, spec.drones, pallets, forklifts, 'mixed', spec.rackLevels, coverage);
     manager.initializeAgents(spec.drones, plan.batteryCapacity, true, gridSize);
+    // Heterogeneous fleet: alternate the sensors, so every pallet type has drones (no random draw)
+    if (plan.sensorSplit) manager.swarm.drones.forEach((drone, i) => { drone.payload = [i % 2 === 0 ? 'camera' : 'rfid']; });
     return manager;
   });
 }
@@ -126,7 +135,8 @@ export async function runScenario(spec: ScenarioSpec, plan: BenchmarkPlan): Prom
         ...computeMissionMetrics(result.agents, result.incidents, result.maxTicks, manager.world.pallets.length, manager.world.chargeStations, manager.world.pallets),
         stationLegFailures: result.agents.reduce((n, d) => n + d.stationLegFailures, 0),
         stationFallbacks: result.agents.reduce((n, d) => n + d.stationFallbacks, 0),
-        ...(cbs ? { cbsNodesExpanded: cbs.getStats().nodesExpanded, cbsFallbacks: cbs.getStats().fallbacks } : {}),
+        ...manager.lastRunStats,
+        ...(cbs ? { cbsNodesExpanded: cbs.getStats().nodesExpanded, cbsFallbacks: cbs.getStats().fallbacks, cbsJointLegs: cbs.getStats().jointLegs, cbsConflictLegs: cbs.getStats().conflictLegs } : {}),
       });
     } catch (e: any) {
       records.push({ ...base, planningMs: performance.now() - started, error: e?.message ?? String(e) });

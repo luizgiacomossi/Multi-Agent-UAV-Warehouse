@@ -219,6 +219,10 @@ export interface CBSStats {
   fallbacks: number;
   /** Constraint-tree nodes expanded. */
   nodesExpanded: number;
+  /** Legs planned jointly for two or more drones. */
+  jointLegs: number;
+  /** Legs whose root node had a conflict, i.e., CBS had to branch at least once. */
+  conflictLegs: number;
 }
 
 /**
@@ -238,7 +242,7 @@ export class CBSPlanner extends PathFindingStrategy {
   isSafe = true;
 
   private readonly options: CBSOptions;
-  private stats: CBSStats = { legs: 0, fallbacks: 0, nodesExpanded: 0 };
+  private stats: CBSStats = { legs: 0, fallbacks: 0, nodesExpanded: 0, jointLegs: 0, conflictLegs: 0 };
 
   constructor(private readonly fallback: PathFindingStrategy, options: Partial<CBSOptions> = {}) {
     super();
@@ -250,7 +254,7 @@ export class CBSPlanner extends PathFindingStrategy {
   }
 
   public resetStats(): void {
-    this.stats = { legs: 0, fallbacks: 0, nodesExpanded: 0 };
+    this.stats = { legs: 0, fallbacks: 0, nodesExpanded: 0, jointLegs: 0, conflictLegs: 0 };
   }
 
   public setMaxTimeSteps(steps: number) {
@@ -280,9 +284,12 @@ export class CBSPlanner extends PathFindingStrategy {
     agents.forEach(a => reservedSpaceTime.clearOwnerFromTime(a.drone.id, a.leg.startTime + 1));
 
     const search = new LegSearch(this, agents, world, reservedSpaceTime, maxAltitude, this.options, this.exemptCells(world));
+    const jointLeg = search.plannedAgents.length >= 2;
     const solution = search.run();
     this.stats.legs++;
     this.stats.nodesExpanded += search.nodesExpanded;
+    if (jointLeg) this.stats.jointLegs++;
+    if (search.nodesExpanded > 1) this.stats.conflictLegs++;
 
     search.failedAgents.forEach(a =>
       this.handleLegFailure(a.drone, a.leg.startPos, a.leg.startTime, reservedSpaceTime)

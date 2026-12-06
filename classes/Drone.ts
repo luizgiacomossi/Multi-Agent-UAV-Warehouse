@@ -236,6 +236,14 @@ export class Drone implements Agent {
         };
     }
 
+    /** State after the last tick `calculateStateAt` replayed, with the inputs it depended on. */
+    private replayCheckpoint?: {
+        path: Position3D[]; index: number; pos: Position3D; battery: number; hasPackage: boolean;
+        deathTick: number | undefined; recharging: boolean; stations: Position3D[]; batteryEnabled: boolean;
+        deliveryTimes: number[] | undefined; deliveryCount: number; maxBattery: number; drain: number;
+        chargeRate: number; whX: number; whY: number; whZ: number;
+    };
+
     /**
      * Iterates through the path to calculate battery drain, recharges, and package state.
      * Made Public to allow SimulationManager to detect battery failures for logging.
@@ -254,7 +262,25 @@ export class Drone implements Agent {
         const maxPathIndex = this.path.length - 1;
         const deliverySet = new Set(this.deliveryTimes || []);
 
-        for (let i = 0; i <= tick && i <= maxPathIndex; i++) {
+        // Resume from the last replayed tick when nothing before it changed (the path only grows by push)
+        const wh = this.mission.warehouseLocation;
+        const c = this.replayCheckpoint;
+        let from = 0;
+        if (c && c.path === this.path && c.index <= tick && c.index <= maxPathIndex && this.path[c.index] === c.pos
+            && c.stations === chargeStations && c.batteryEnabled === batteryEnabled && c.deliveryTimes === this.deliveryTimes
+            && c.deliveryCount === (this.deliveryTimes?.length ?? 0) && c.maxBattery === this.maxBattery
+            && c.drain === this.drainMultiplier && c.chargeRate === this.chargeRatePercent
+            && c.whX === wh.x && c.whY === wh.y && c.whZ === wh.z) {
+            battery = c.battery;
+            hasPackage = c.hasPackage;
+            deathTick = c.deathTick;
+            if (c.index === tick) isRecharging = c.recharging;
+            from = c.index + 1;
+        }
+
+        let last = -1;
+        let rechargingAtLast = false;
+        for (let i = from; i <= tick && i <= maxPathIndex; i++) {
             // -- Package Logic --
 
             // If this tick matches a delivery time, we drop the package
@@ -278,7 +304,19 @@ export class Drone implements Agent {
                 if (batteryEnabled && battery <= 0 && deathTick === undefined) {
                     deathTick = i;
                 }
+                rechargingAtLast = step.charging;
+            } else {
+                rechargingAtLast = false;
             }
+            last = i;
+        }
+
+        if (last >= 0) {
+            this.replayCheckpoint = {
+                path: this.path, index: last, pos: this.path[last], battery, hasPackage, deathTick, recharging: rechargingAtLast,
+                stations: chargeStations, batteryEnabled, deliveryTimes: this.deliveryTimes, deliveryCount: this.deliveryTimes?.length ?? 0,
+                maxBattery: this.maxBattery, drain: this.drainMultiplier, chargeRate: this.chargeRatePercent, whX: wh.x, whY: wh.y, whZ: wh.z,
+            };
         }
 
         return { battery: Math.max(0, battery), hasPackage, isRecharging, deathTick };

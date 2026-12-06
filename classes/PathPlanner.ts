@@ -134,60 +134,131 @@ export interface LegContext {
   scanTicks: number;
 }
 
+/** One owner's reserved keys grouped by time step, with the latest step that has keys. */
+interface OwnerKeyIndex {
+  byTime: Map<number, number[]>;
+  maxTime: number;
+}
+
 /**
  * 4D Space-Time Reservation Table with vertex ownership and edge conflict prevention.
  */
 export class SpaceTimeReservations implements ReservationView {
-  private vertexOwners = new Map<number, string>();
-  /** Moves between neighbouring cells, keyed by edgeKey. */
-  private edgeOwners = new Map<number, string>();
+  /**
+   * Owners grouped by time step, then by cell (vertices) or by cell * 8 + direction (moves). The
+   * flat space-time key passes 2^31 after step 8192, where V8 stores it as a slower heap number,
+   * and a flat table keeps the whole past. Per step, the keys stay small integers, and steps no
+   * drone can plan into any more are dropped as a whole (see pruneBefore).
+   */
+  private vertexOwners = new Map<number, Map<number, string>>();
+  /** Moves between neighbouring cells. */
+  private edgeOwners = new Map<number, Map<number, string>>();
   /** Any other move (never made by the planners), keyed by text. */
   private farEdgeOwners = new Map<string, string>();
+  private vertexCount = 0;
+  /** Steps before this one were dropped by pruneBefore. */
+  private prunedBefore = 0;
   /**
-   * Keys each owner has reserved, so clearOwnerFromTime visits only that owner's entries. A key may
-   * outlive its reservation here (e.g. after another owner took the cell), so clearing checks the owner.
+   * Keys each owner has reserved, grouped by time step, so clearOwnerFromTime visits only the steps it
+   * clears instead of the owner's whole history. A key may outlive its reservation here (e.g. after
+   * another owner took the cell), so clearing checks the owner.
    */
-  private vertexKeysByOwner = new Map<string, Set<number>>();
-  private edgeKeysByOwner = new Map<string, Set<number>>();
+  private vertexKeysByOwner = new Map<string, OwnerKeyIndex>();
+  private edgeKeysByOwner = new Map<string, OwnerKeyIndex>();
 
-  private static index(byOwner: Map<string, Set<number>>, ownerId: string, key: number): void {
-    let keys = byOwner.get(ownerId);
-    if (!keys) byOwner.set(ownerId, keys = new Set());
-    keys.add(key);
+  private static index(byOwner: Map<string, OwnerKeyIndex>, ownerId: string, key: number, time: number): void {
+    let index = byOwner.get(ownerId);
+    if (!index) byOwner.set(ownerId, index = { byTime: new Map(), maxTime: -1 });
+    let keys = index.byTime.get(time);
+    if (!keys) index.byTime.set(time, keys = []);
+    keys.push(key);
+    if (time > index.maxTime) index.maxTime = time;
+  }
+
+  /** Deletes the owner's keys at `fromTime` and later from `owners`, where the owner still holds them. */
+  private static clearIndexFrom(index: OwnerKeyIndex | undefined, owners: Map<number, Map<number, string>>, ownerId: string, fromTime: number): number {
+    if (!index || index.maxTime < fromTime) return 0;
+    let removed = 0;
+    for (let t = Math.max(0, fromTime); t <= index.maxTime; t++) {
+      const keys = index.byTime.get(t);
+      if (!keys) continue;
+      const atT = owners.get(t);
+      if (atT) {
+        for (const key of keys) if (atT.get(key) === ownerId) { atT.delete(key); removed++; }
+        if (atT.size === 0) owners.delete(t);
+      }
+      index.byTime.delete(t);
+    }
+    index.maxTime = fromTime - 1;
+    return removed;
+  }
+
+  private static ownerAt(owners: Map<number, Map<number, string>>, time: number, key: number): string | undefined {
+    const atT = owners.get(time);
+    return atT === undefined ? undefined : atT.get(key);
   }
 
   /**
-   * Packs a move from `from` to a neighbouring (or the same) cell at `time` into a number: the
-   * space-time key of the start times 8, plus the direction (0 to 5, or 6 for a wait). Undefined
-   * when the cells are not neighbours. Stays below 2^53 for every time under 2^32 ticks.
+   * Drops every reservation before `time`. Safe when no drone will plan or query a step before
+   * `time` again, i.e. `time` is at most the earliest path end of the drones still planning.
    */
-  private static edgeKey(from: Position3D, to: Position3D, time: number): number | undefined {
+  public pruneBefore(time: number): void {
+    if (time <= this.prunedBefore) return;
+    for (let t = this.prunedBefore; t < time; t++) {
+      const atT = this.vertexOwners.get(t);
+      if (atT) { this.vertexCount -= atT.size; this.vertexOwners.delete(t); }
+      this.edgeOwners.delete(t);
+    }
+    for (const byOwner of [this.vertexKeysByOwner, this.edgeKeysByOwner]) {
+      for (const index of byOwner.values()) {
+        for (let t = this.prunedBefore; t < time; t++) index.byTime.delete(t);
+      }
+    }
+    for (const key of this.farEdgeOwners.keys()) {
+      if (parseInt(key.substring(0, key.indexOf(':')), 10) < time) this.farEdgeOwners.delete(key);
+    }
+    this.prunedBefore = time;
+  }
+
+  /**
+   * Packs a move from `from` to a neighbouring (or the same) cell into a number within its time
+   * step: the cell key of the start times 8, plus the direction (0 to 5, or 6 for a wait).
+   * Undefined when the cells are not neighbours.
+   */
+  private static edgeKey(from: Position3D, to: Position3D): number | undefined {
     const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
     let dir: number;
     if (dy === 0 && dz === 0) dir = dx === 1 ? 0 : dx === -1 ? 1 : dx === 0 ? 6 : -1;
     else if (dx === 0 && dz === 0) dir = dy === 1 ? 2 : dy === -1 ? 3 : -1;
     else if (dx === 0 && dy === 0) dir = dz === 1 ? 4 : dz === -1 ? 5 : -1;
     else dir = -1;
-    return dir < 0 ? undefined : spaceTimeKey(from, time) * 8 + dir;
+    return dir < 0 ? undefined : cellKey(from) * 8 + dir;
   }
 
   public addVertex(key: number, ownerId: string): void {
-    this.vertexOwners.set(key, ownerId);
-    SpaceTimeReservations.index(this.vertexKeysByOwner, ownerId, key);
+    const time = Math.floor(key / 262144);
+    const cell = key - time * 262144;
+    let atT = this.vertexOwners.get(time);
+    if (!atT) this.vertexOwners.set(time, atT = new Map());
+    if (!atT.has(cell)) this.vertexCount++;
+    atT.set(cell, ownerId);
+    SpaceTimeReservations.index(this.vertexKeysByOwner, ownerId, cell, time);
   }
 
   public addEdge(fromPos: Position3D, toPos: Position3D, time: number, ownerId: string): void {
-    const key = SpaceTimeReservations.edgeKey(fromPos, toPos, time);
+    const key = SpaceTimeReservations.edgeKey(fromPos, toPos);
     if (key === undefined) {
       this.farEdgeOwners.set(`${time}:${cellKey(fromPos)}->${cellKey(toPos)}`, ownerId);
       return;
     }
-    this.edgeOwners.set(key, ownerId);
-    SpaceTimeReservations.index(this.edgeKeysByOwner, ownerId, key);
+    let atT = this.edgeOwners.get(time);
+    if (!atT) this.edgeOwners.set(time, atT = new Map());
+    atT.set(key, ownerId);
+    SpaceTimeReservations.index(this.edgeKeysByOwner, ownerId, key, time);
   }
 
   public isVertexReserved(key: number, requesterId?: string): boolean {
-    const owner = this.vertexOwners.get(key);
+    const owner = this.getVertexOwner(key);
     if (!owner) return false;
     if (requesterId && owner === requesterId) return false; // Allowed to wait on own position
     return true;
@@ -202,40 +273,22 @@ export class SpaceTimeReservations implements ReservationView {
 
   /** Owner of the vertex reservation, if any. */
   public getVertexOwner(key: number): string | undefined {
-    return this.vertexOwners.get(key);
+    const time = Math.floor(key / 262144);
+    return SpaceTimeReservations.ownerAt(this.vertexOwners, time, key - time * 262144);
   }
 
   /** Owner of a move from `toPos` to `fromPos` in the same step, i.e. a head-on swap partner. */
   public getOpposingEdgeOwner(fromPos: Position3D, toPos: Position3D, time: number): string | undefined {
-    const key = SpaceTimeReservations.edgeKey(toPos, fromPos, time);
+    const key = SpaceTimeReservations.edgeKey(toPos, fromPos);
     if (key === undefined) {
       return this.farEdgeOwners.size === 0 ? undefined : this.farEdgeOwners.get(`${time}:${cellKey(toPos)}->${cellKey(fromPos)}`);
     }
-    return this.edgeOwners.get(key);
+    return SpaceTimeReservations.ownerAt(this.edgeOwners, time, key);
   }
 
   public clearOwnerFromTime(ownerId: string, fromTime: number): void {
-    const vertexKeys = this.vertexKeysByOwner.get(ownerId);
-    if (vertexKeys) {
-      for (const key of vertexKeys) {
-        if (this.vertexOwners.get(key) !== ownerId) vertexKeys.delete(key);
-        else if (Math.floor(key / 262144) >= fromTime) {
-          this.vertexOwners.delete(key);
-          vertexKeys.delete(key);
-        }
-      }
-    }
-
-    const edgeKeys = this.edgeKeysByOwner.get(ownerId);
-    if (edgeKeys) {
-      for (const key of edgeKeys) {
-        if (this.edgeOwners.get(key) !== ownerId) edgeKeys.delete(key);
-        else if (Math.floor(Math.floor(key / 8) / 262144) >= fromTime) {
-          this.edgeOwners.delete(key);
-          edgeKeys.delete(key);
-        }
-      }
-    }
+    this.vertexCount -= SpaceTimeReservations.clearIndexFrom(this.vertexKeysByOwner.get(ownerId), this.vertexOwners, ownerId, fromTime);
+    SpaceTimeReservations.clearIndexFrom(this.edgeKeysByOwner.get(ownerId), this.edgeOwners, ownerId, fromTime);
 
     for (const [edgeKey, owner] of this.farEdgeOwners.entries()) {
       if (owner === ownerId && parseInt(edgeKey.substring(0, edgeKey.indexOf(':')), 10) >= fromTime) {
@@ -246,7 +299,7 @@ export class SpaceTimeReservations implements ReservationView {
 
   // Set-like compatibility
   public has(key: number): boolean {
-    return this.vertexOwners.has(key);
+    return this.getVertexOwner(key) !== undefined;
   }
 
   public add(key: number): this {
@@ -255,7 +308,7 @@ export class SpaceTimeReservations implements ReservationView {
   }
 
   public get size(): number {
-    return this.vertexOwners.size;
+    return this.vertexCount;
   }
 }
 

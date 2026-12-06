@@ -54,6 +54,8 @@ export interface BenchmarkPlan {
   energyCheck: boolean;
   /** Baseline: a fixed recharge threshold in % of capacity that replaces the energy check. Null = Eq. 14. */
   rechargeThreshold: number | null;
+  /** Split the sensors: even drones carry only a camera, odd ones only RFID. False = every drone carries both. */
+  sensorSplit: boolean;
 }
 
 /** One concrete scenario. Every algorithm is run on the same scenario (same seed). */
@@ -109,6 +111,7 @@ const BASE_PLAN: Omit<BenchmarkPlan, 'name'> = {
   clusterSizes: [3],
   energyCheck: true,
   rechargeThreshold: null,
+  sensorSplit: false,
 };
 
 /** Shared by the paper's experiments E1 to E5: every scale crossed with every swarm size, full coverage. */
