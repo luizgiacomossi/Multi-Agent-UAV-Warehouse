@@ -10,7 +10,7 @@ Paper sobre alocação de tarefas e planejamento de caminhos para um enxame de d
 | Track | **DC-CPS** (Distributed Computing and Cyber-Physical Systems). Tópicos: "Drones and Drone-related Information Systems", "Autonomous Systems", "Dependability, Adaptability, and Scalability" |
 | Alternativas | AIS (Soft Computing & Optimization) ou SIDE (Cyber Physical Systems, Digital Twins) |
 | Abstract | 2/11/2026 |
-| Paper completo | **30/11/2026** |
+| Paper completo | ~~30/11/2026~~ **21/12/2026** (prazo estendido, avisado pelo autor em 6/12) |
 | Notificação | 1/2/2027 |
 | Tamanho | **Máximo 6 páginas, incluindo figuras e referências** |
 | Formato | Template MIPRO (Word ou LaTeX), A4, sem número de página, PDF |
@@ -164,6 +164,19 @@ Situação em 2/11: Introdução e Related Work juntos têm cerca de 900 palavra
 - [x] **E4. Planejadores vs densidade:** Naive vs Cooperative vs Energy Saver vs CBS, 4 a 32 drones (o teto não aumenta a densidade, ver achado acima). Métricas: soma de custos, makespan, tempo de planejamento, nós do CBS, fallbacks, falhas. Teste preliminar de 2/11 (S-12, 3 repetições, teto alto): CBS ganha até 1,5% em soma de custos e é cerca de 1,5× mais lento, com zero fallbacks. (16/11: feito, 1200 runs, Tabela III)
 - [x] **E5 (opcional). Escalabilidade:** tempo de planejamento vs número de drones e de paletes. Sai dos dados do E4, que já roda com 1 worker. (16/11: feito, Fig. 6)
 - [x] Confirmar zero colisões e zero baterias esgotadas em todos os cenários seguros. Se alguma aparecer, investigar antes de escrever. (16/11: zero em E1 a E4 com os planejadores coordenados, só o Naive colide)
+
+- [ ] **Rodadas pedidas pela revisão de 19/11 (`paper/revisions/..._REVIEWED.pdf`), levantadas em 6/12.** Todos os experimentos planejados (E1 a E5) estão feitos. Os itens abaixo saem dos comentários da revisão.
+  - [x] E2 sem retorno (`--no-return`, já existe a flag). Hoje o ganho do cluster só foi medido com retorno, e a Discussão diz "esperamos ganho menor sem retorno, não testado". Sem código novo.
+    - **Rodado em 6/12** (`bench-results/e2-noreturn-2026-12-06/`, commit d8f1400, 3900 runs, 13 workers): zero falhas, zero incidentes, cobertura 100%. **Sem retorno o cluster (r=5, m=3) fica pior que o 1-para-1.** Makespan 16: +22,2/+14,3/+11,5/+3,0/−2,1% (2/4/8/16/32 drones), 32: +17,3/+9,6/+8,2/+10,6/+14,7%, 64: +26,7/+18,0/+13,8/+8,2/+26,3%. Energia 16: +27,0 a −11,2%, 32: +9,5 a +19,7%, 64: +12,5 a +28,9%. `priorityScanTime` no 64 melhora com 8 a 32 drones (−3,6/−8,5/−5,2%) e piora com 2 (+4,6%). Sensibilidade no 64 com 8 drones (makespan): r=3 +26,5, r=7 +6,9, m=2 +31,5, m=4 +3,4, m=6 −4,7%. Clusters maiores ajudam.
+    - **Causa provável (código, 6/12):** no modo cluster, cada rodada monta só `idleDrones.length` clusters (`SimulationManager.ts:633`), semeados pelo palete de maior prioridade no armazém todo. O 1-para-1 oferece até max(4|D_idle|, 20) paletes e o Hungarian escolhe os próximos. Com retorno todo voo sai da doca, e isso pesa pouco. Sem retorno o drone parte de onde parou e o cluster o manda para longe.
+    - **Diagnóstico do fim do tour (6/12, mudança temporária, revertida):** ordenar o tour sem terminar na doca quando não há retorno (ponto da revisão) muda pouco. No 64 com 5 repetições, makespan do cluster contra 1-para-1: 2 drones +27,5 → +26,0%, 8 drones +14,4 → +10,5%, 32 drones +26,3 → +14,2%. Não explica a perda sozinho.
+    - **Decisão do autor (6/12): escrever no paper, sem mudar o método.** Mensagem prática: cluster para tarefas que terminam na doca (e.g., buscar peças), 1-para-1 para inspeção contínua. Sem retorno o 1-para-1 já encadeia paletes vizinhos, então o cluster não tem ida e volta para economizar.
+    - **Texto (6/12, paper.tex, sem commit):** Discussão diz que repetimos o E2 sem retorno e o cluster aumenta o makespan em até 27% (14% no 64 com 8 drones), com as duas causas (encadeamento natural e um cluster por drone livre em volta do palete mais urgente contra ≥ 20 paletes no 1-para-1). A frase do operador troca "greedy cluster allocation" (comentário da revisão) por cluster com retorno e 1-para-1 na inspeção contínua. Abstract e Conclusão ganharam "With return to the dock" antes de "clusters halve". Abstract ficou com cerca de 200 palavras. Custo estimado ~4 linhas a mais, a compensar nos cortes da revisão.
+  - [ ] Sensores separados. Confirmado no código (6/12): `Drone.ts:68` dá `['camera', 'rfid']` a todo drone, então a restrição de sensor nunca atua nos experimentos, mas o abstract, a Fig. 1 e a Seção III a apresentam. Opções: flag nova (metade dos drones só com câmera, metade só com RFID) e uma rodada pequena, ou dizer no texto que todos levam os dois. Precisa de código.
+  - [ ] Ablação da checagem de energia. O E1 mantém a checagem em todos os baselines, então não testa a checagem. Opções: flag para desligar a checagem e contar baterias zeradas, ou reescrever a afirmação ("o Hungarian ganha pouco do greedy com o mesmo custo"). Precisa de código.
+  - [ ] Diagnóstico do E4/E5: contar ciclos de planejamento e a fração de ciclos do CBS que passam do nó raiz (ou conflitos por ciclo). Responde por que o planejamento fica mais rápido com mais drones e mostra direto que há poucos conflitos. Precisa de contadores e rodar o E4 de novo (300 runs).
+  - Resolvido sem rodada: a doca também carrega a ρ = 2% no E3 (`chargeRatePercent` é do drone, vale para base e estações). Falta dizer no texto.
+  - Opcional (5.2): corredores de 1 célula para aumentar a densidade de conflitos.
 
 ### 5.4 Figuras e tabelas planejadas
 
