@@ -244,6 +244,19 @@ Situação em 2/11: Introdução e Related Work juntos têm cerca de 900 palavra
         - [ ] 9 Célula do E1 na Tabela I (métodos misturados com o limiar fixo e a frota dividida). Adiado pelo autor, voltar depois.
         - [x] 10, 11 Vírgulas no E4 ("Without coordination, drones…", "in 298 of its 300 runs, lost drones…").
         - [ ] Antes de submeter: anonimizar (bloco de autores, link do GitHub), o review é double blind.
+          - [x] 18/12: código anônimo. Branch órfã `mipro2027-paper` no GitHub (4 commits de "Anonymous", sem histórico; sem `paper/`, `scratch/`, logo e nomes NexTArc, links absolutos `/Users/...` trocados por relativos). README acadêmico com as figs. 1 e 2, print da interface anonimizada, GIFs dos armazéns 16/32/64 (só 2 drones na captura) e os comandos headless exatos de cada resultado, tirados dos logs em `bench-results/` (`--preset quick` testado na branch). Espelho anônimo: https://anonymous.4open.science/r/Multi-Agent-UAV-Warehouse-D059/ (disponível até 18/5/2027).
+          - [x] 18/12: footnote da contribuição 5 aponta para o link anônimo (antes github.com/luizgiacomossi/...).
+          - [ ] Bloco de autores (nomes, MDU, e-mail) ainda não anonimizado. As autocitações (giacomossi2021/2023/2026) ficam, citadas na terceira pessoa.
+      - **Referência do Wilcoxon removida (10/12, pedido do autor):** o texto ainda nomeia o teste ("Wilcoxon signed-rank test"), só sai o `\cite{wilcoxon1945individual}`. A entrada fica no `references.bib`, sem uso. ~2 linhas nas referências.
+      - **Revisão do Håkan (11/12, `paper/revisions/HF_Paper_MIPRO___Planning_warehouse-8.pdf`, 8 comentários):**
+        - [x] 1 "Alternatively" no abstract: já resolvido pelo comentário 1 do Afshin ("In cluster mode").
+        - [x] 2 Nome da classe de Gerkey: mantido (o original está certo, o Håkan só não conhecia a taxonomia).
+        - [x] 3 Por que t_scan = 3: `SCAN_TICKS = 3`, nunca ajustado. Texto agora diz "an assumed scan time of t_scan = 3 steps".
+        - [x] 4 "A drone that waits on a charger gains" → "A charging drone gains" (lia-se como crédito por esperar na fila).
+        - [x] 5 Exemplo do α = 1: "five times nearer" → distâncias concretas ("an urgent pallet 50 cells away costs as much as a pallet with π_k = 0.2 only 10 cells away").
+        - [x] 6 D_idle definido no Method ("where D_idle is the set of idle drones"). Escrever por extenso ocuparia mais espaço, e a Limitations reusa o símbolo.
+        - [x] 7 "2 s" (o Håkan perguntou se era segundo ou passo): "or spend 2 s of planning time per cycle", mesmo termo do E5.
+        - [x] 8 Racks mais altos (E2): "Spreading the same number of pallets over taller racks (12 or 16 levels instead of 8, …)", deixa claro que só a altura muda.
       - Todos os experimentos pedidos pela revisão estão feitos. Opcional restante: corredores de 1 célula (linha 89), não recomendado antes do corte para 6 páginas.
   - Resolvido sem rodada: a doca também carrega a ρ = 2% no E3 (`chargeRatePercent` é do drone, vale para base e estações). Falta dizer no texto.
   - Opcional (5.2): corredores de 1 célula para aumentar a densidade de conflitos.
