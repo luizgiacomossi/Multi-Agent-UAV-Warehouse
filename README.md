@@ -2,6 +2,8 @@
 
 This repository contains the simulator and benchmark used in the paper *Energy-Aware Task Allocation and Conflict-Free Path Planning for Drone Swarms in Warehouse Inventory Inspection* (under review). It models a swarm of indoor drones that inspect warehouse pallets in a discrete 3D voxel grid, shared with autonomous forklifts on known routes, and it plans the whole mission centrally.
 
+![Problem overview: drones, pallets, forklift lanes and chargers in the warehouse, and the three challenges (drone conflicts, moving forklifts, battery and chargers)](docs/problem_overview.png)
+
 The simulator has two entry points. A browser interface (React and Three.js) runs a mission, replays it step by step and shows every drone path, battery level and incident. A command-line benchmark runs seeded experiments and writes the results as CSV files with paired statistical tests.
 
 | $N = 16$ | $N = 32$ | $N = 64$ |
@@ -11,6 +13,8 @@ The simulator has two entry points. A browser interface (React and Three.js) run
 Mission playback in the three warehouse sizes of the experiments. A pallet turns green when a drone has read it.
 
 ## Implemented Methods
+
+![Solution overview: the planning loop (task allocation, charging, leg planning, mission update) around a shared space-time reservation table](docs/solution_overview.png)
 
 - **Warehouse model.** A voxel grid of $N \times N$ floor cells with racks of up to 8 pallet levels, camera and RFID pallets with random priorities, a dock in one corner and forklifts that loop along their lanes. See [`classes/World.ts`](classes/World.ts) and [`classes/WorldGenerator.ts`](classes/WorldGenerator.ts).
 - **Task allocation.** The Hungarian algorithm over a priority-weighted cost of distance and battery level, after an energy check that admits a task only if the drone can still reach a charger with a safety margin. The baselines are greedy matching over the same cost, the nearest feasible pallet and a random feasible pallet. See [`classes/CostModel.ts`](classes/CostModel.ts).
