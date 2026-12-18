@@ -38,6 +38,8 @@ npm install
 npm run dev
 ```
 
+![Simulator interface during a mission in the 16 x 16 warehouse with 8 drones and 2 forklifts](docs/simulator_interface.jpg)
+
 This starts a local Vite server. The control panel sets the warehouse size, the swarm, the planner, the allocation mode and the battery settings, and it plays back the planned mission.
 
 ## Reproducing the Experiments
