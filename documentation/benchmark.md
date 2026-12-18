@@ -34,6 +34,9 @@ npm run bench -- --help
 | `--battery` | battery capacity per drone |
 | `--drain` | battery drain multiplier (scales `β_fly` and `β_hover`; 1 = nominal) |
 | `--no-return` | do not return to the base between tasks (needed for drones to use stations) |
+| `--recharge-threshold <pct>` | baseline of E1: replaces the energy check by a fixed rule, i.e. a drone takes tasks only while its battery is at least `pct` % (20, 30, 40 and 50 in the paper, without return) |
+| `--sensor-split` | split fleet of E1: half the drones carry only a camera and half only an RFID reader (default: every drone carries both) |
+| `--no-energy-check` | ablation: assigns pallets without the energy check of the allocation (not reported in the paper) |
 | `--workers` | scenarios run in parallel child processes (default 1, `auto` = cores − 1). Mission metrics and the order of the records are identical for any count. Planning time is not, since the processes share the machine (see Section 3) |
 | `--out` | output directory (default `bench-results/<preset>-<timestamp>/`) |
 
@@ -43,13 +46,15 @@ Runtimes above were measured on an Apple M4 Pro with the default 10 repetitions.
 
 A plan is the cartesian product of its dimensions, repeated `runs` times. The presets are defined in [`bench/scenarios.ts`](../bench/scenarios.ts).
 
-| Scale | Grid | Pallets requested | Forklifts requested |
-|---|---|---|---|
-| `S-12` | 12³ | 50 | 3 |
-| `M-16` | 16³ | 90 | 4 |
-| `L-24` | 24³ | 200 | 6 |
-| `XL-32` | 32³ | 358 | 8 |
-| `XXL-64` | 64³ | 1434 | 16 |
+| Scale | Grid | Pallets requested | Forklifts requested | Forklifts generated |
+|---|---|---|---|---|
+| `S-12` | 12³ | 50 | 3 | up to 3 |
+| `M-16` | 16³ | 90 | 4 | 2 |
+| `L-24` | 24³ | 200 | 6 | up to 6 |
+| `XL-32` | 32³ | 358 | 8 | 5 |
+| `XXL-64` | 64³ | 1434 | 16 | 10 |
+
+The generator places at most one forklift per four aisles, so it can create fewer forklifts than requested. The paper reports the generated counts (2, 5 and 10), which are also the `forklifts` column of `runs.csv`. At \(N = 16\) the generator also fits about 89 of the 90 requested pallets on average (66 to 90), so the `pallets` column of `runs.csv` gives the real count of each run.
 
 The paper's experiments use 16, 32 and 64 (`PAPER_SCALES`): the side doubles and the pallets keep the density of the smaller scales, 0.35 per floor cell. 64 is the largest grid the space-time keys encode (coordinates 0 to 63).
 
@@ -69,11 +74,11 @@ The paper presets cross every scale with every swarm size and keep Cooperative a
 | `e2` | 1-to-1 vs Cluster with radius 5, 3, 7 and size 3, 2, 4, 6 | 1-to-1 pairs with radius 5, size 3 |
 | `e3` | 1 to 9 charging sites, coverage placement | no return, 2%/tick, battery 30 |
 | `e4` | Naive, Cooperative, Energy Saver, CBS | one worker (planning time is a metric) |
-| `e5` | Cooperative, CBS | one worker, 10 repetitions |
+| `e5` | Cooperative, CBS | one worker, 10 repetitions. Not used in the paper, where E5 reads the planning-time columns of the E4 runs |
 
 **Planning horizon.** No path may run past `MAX_TIMESTEPS` (150 000 ticks). Two drones need about 98 000 ticks to cover the 64-grid warehouse. The forklifts' space-time is reserved before each planning cycle up to 5000 ticks past the longest drone path (`FORKLIFT_LOOKAHEAD_TICKS`), so a short mission does not pay for the whole horizon. The collision check uses the forklift routes directly, so a drone that met an unreserved forklift would show up as a drone–forklift collision.
 
-Fixed parameters are: 3 missions per drone, round trips, 100% battery with constraints enabled, instant charging at the base only (so results stay comparable with earlier runs), mixed task priorities (\(\pi_k\) drawn uniformly from 0.10 to 1.00), deployment from the warehouse dock, a flight ceiling equal to the grid size, and a cluster radius of 5 with at most 3 pallets per cluster.
+Unless a preset or a flag overrides them, the fixed parameters are: 3 missions per drone, round trips, 100% battery with constraints enabled, instant charging at the base only (so results stay comparable with earlier runs), mixed task priorities (\(\pi_k\) drawn uniformly from 0.10 to 1.00), deployment from the warehouse dock, a flight ceiling equal to the grid size, and a cluster radius of 5 with at most 3 pallets per cluster. The paper presets `e1` to `e5` replace the 3 missions per drone by full coverage (every pallet inspected), and `e3` also changes the return, the battery and the charge rate (see the table above).
 
 ### 2.1 Charging Preset
 

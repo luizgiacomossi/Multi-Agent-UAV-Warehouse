@@ -53,6 +53,24 @@ The implemented workflow decomposes the overall problem into two coupled subprob
 1. Assign currently idle drones to tasks or task clusters.
 2. Plan collision-avoiding legs sequentially using a prioritized space-time reservation table.
 
+### 2.1 Notation in the paper and in these documents
+
+Some symbols in these documents differ from the paper. They mean the same quantity.
+
+| Quantity | Paper | Documentation and code |
+|---|---|---|
+| grid side (cells) | \(N\) | \(S\), `world.size`, `gridSize` |
+| battery level of drone \(i\) | \(b_i(t)\) | \(B_i(t)\), `battery` |
+| battery capacity | \(B\) | `batteryCapacity` |
+| drain factor | \(\mu\) | \(m\), `drainMultiplier` |
+| scan time of pallet \(k\) | \(t_k^{\mathrm{scan}}\) | \(t_k^{hover}\), `SCAN_TICKS` |
+| energy per move / per wait | \(\beta_{\mathrm{fly}}\), \(\beta_{\mathrm{hover}}\) | `BETA_FLY`, `BETA_HOVER` |
+| safety margin | \(\delta_{\mathrm{safe}}\) | \(\delta_{safe}\), `DELTA_SAFE` |
+| charge rate (% of capacity per step) | \(\rho\) | `chargeRate` |
+| cycle window | \(w\) | `EVENT_SYNC_WINDOW_TICKS` |
+| cluster radius / size | \(r\), \(m\) | `clusterRadius`, `maxClusterSize` |
+| step | step | tick |
+
 ## 3. What Is Implemented
 
 The repository currently implements the following stack.

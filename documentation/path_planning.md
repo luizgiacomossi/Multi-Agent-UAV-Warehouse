@@ -135,7 +135,7 @@ Each child re-plans only the constrained drone. The first conflict-free node is 
 - Drones' start cells stay reserved, and a constraint on a drone's fixed start prunes that branch.
 - The dock floor (`Warehouse.isOnDockFloor`) is not deconflicted, matching `CollisionAnalyzer`.
 
-**Budget and fallback.** A leg whose search exceeds `maxExpansions` (default 500 constraint-tree nodes) or `timeBudgetMs` (default 2000 ms) is delegated to an injected fallback strategy, `CooperativePlanner` by default. Drones with no path even unconstrained go through the normal retry/abandon handling.
+**Budget and fallback.** The budget covers the joint search of one planning cycle. If that search exceeds `maxExpansions` (default 500 constraint-tree nodes) or `timeBudgetMs` (default 2000 ms), the legs of the cycle are delegated to an injected fallback strategy, `CooperativePlanner` by default. Drones with no path even unconstrained go through the normal retry/abandon handling.
 
 **Measured behaviour** (`npm run bench -- --preset full --runs 3`: 432 runs over 12³–24³ grids, 2–8 drones, both allocation modes, both completion modes; see [`benchmark.md`](benchmark.md)):
 - zero collisions, zero stranded drones and 100% pallet coverage in full-coverage missions. After the parking-tail fix below, `Cooperative` and `Energy Saver` reach the same;
