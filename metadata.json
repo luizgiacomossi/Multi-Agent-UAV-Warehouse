@@ -1,0 +1,5 @@
+{
+  "name": "UAV Warehouse Simulator",
+  "description": "3D Voxel-based Multi-Agent Path Planning visualizer and task allocator for drone warehouse inventory inspection.",
+  "requestFramePermissions": []
+}
