@@ -44,24 +44,35 @@ This starts a local Vite server. The control panel sets the warehouse size, the 
 
 ## Reproducing the Experiments
 
-Each experiment of the paper has a benchmark preset. Every preset runs the three warehouses ($N = 16$, 32 and 64) with 2, 4, 8, 16 and 32 drones and 20 repetitions, with a fixed base seed, so the same command gives the same missions.
+All results in the paper come from the headless benchmark. It runs the same planner as the browser interface in Node.js, with no browser and no rendering, and it needs only `npm install`. The interface was used only for the figures.
 
-| Experiment | Command |
+Each experiment has a preset. The paper presets run the three warehouses ($N = 16$, 32 and 64) with 2, 4, 8, 16 and 32 drones, 20 repetitions and full coverage (every pallet inspected). The variants inside a preset share the scenario seeds, so they plan on the same warehouses (paired comparisons), and the same command gives the same missions.
+
+These are the commands behind each result in the paper:
+
+| Result | Command |
 |---|---|
-| E1, allocation with return to the dock | `npm run bench -- --preset e1` |
-| E1, allocation without return | `npm run bench -- --preset e1 --no-return` |
-| E1, fixed recharge threshold instead of the energy check | `npm run bench -- --preset e1 --alloc 1-to-1 --no-return --recharge-threshold 30` (20, 30, 40 and 50 in the paper) |
-| E1, fleet with split sensors | `npm run bench -- --preset e1 --alloc 1-to-1 --sensor-split` (and again with `--no-return`) |
-| E2, clusters with return | `npm run bench -- --preset e2` |
-| E2, clusters without return | `npm run bench -- --preset e2 --no-return` |
-| E2, taller racks | `npm run bench -- --preset e2 --drones 8 --runs 10 --cluster-radius 5 --cluster-size 3 --rack-levels 8,12,16` |
-| E3, charging stations | `npm run bench -- --preset e3` |
+| E1, allocation, with return to the dock | `npm run bench -- --preset e1 --workers auto` |
+| E1, allocation, without return | `npm run bench -- --preset e1 --no-return --workers auto` |
+| E1, fixed recharge threshold $\theta$ instead of the energy check | `npm run bench -- --preset e1 --alloc 1-to-1 --no-return --recharge-threshold 30 --workers auto` (repeated with 20, 40 and 50) |
+| E1, fleet with split sensors | `npm run bench -- --preset e1 --alloc 1-to-1 --sensor-split --workers auto` (repeated with `--no-return`) |
+| E2, clusters, with return | `npm run bench -- --preset e2 --workers auto` |
+| E2, clusters, without return | `npm run bench -- --preset e2 --no-return --workers auto` |
+| E2, taller racks | `npm run bench -- --preset e2 --alloc 1-to-1,Cluster --cluster-radius 5 --cluster-size 3 --drones 8 --rack-levels 8,12,16 --runs 10 --workers auto` |
+| E3, charging stations | `npm run bench -- --preset e3 --workers auto` |
 | E4, path planners | `npm run bench -- --preset e4 --workers 1` |
-| E5, planning time | uses the planning-time columns of the E4 runs |
+| E5, planning time | planning-time columns of the E4 runs |
 
-E1 to E3 measure mission outcomes only, so they can run in parallel with `--workers auto`. Parallel runs give the same mission results as a single worker. E4 and E5 measure planning time, so they run on one worker to keep other processes from inflating the times.
+`--workers auto` spreads the runs over the CPU cores. The mission results do not depend on the number of workers. E4 measures planning time, so it runs on one worker, which keeps other runs from inflating the times. Add `--out <folder>` to choose the output folder.
 
-Each run writes `runs.csv` (one row per mission), `summary.csv`, `tests.csv` (paired Wilcoxon signed-rank tests) and `summary.json` to `bench-results/<preset>-<timestamp>/`. The full list of options is in [`documentation/benchmark.md`](documentation/benchmark.md) and in `npm run bench -- --help`.
+Each run writes four files to `bench-results/<preset>-<timestamp>/` (or to `--out`):
+
+- `runs.csv`, one row per mission (makespan, energy, pallets read, collisions, lost drones, planning time and cycles, CBS nodes and fallbacks)
+- `summary.csv`, means and spreads per scenario and variant
+- `tests.csv`, paired Wilcoxon signed-rank tests between the variants
+- `summary.json`, the plan and the summary in one file
+
+`npm run bench -- --help` lists every option, and [`documentation/benchmark.md`](documentation/benchmark.md) describes the presets and the metrics. A smoke test of a few seconds is `npm run bench -- --preset quick`.
 
 ## Tests
 
