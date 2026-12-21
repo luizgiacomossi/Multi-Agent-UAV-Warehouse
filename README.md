@@ -4,7 +4,7 @@ This repository contains the simulator and benchmark used in the paper *Energy-A
 
 ![Problem overview: drones, pallets, forklift lanes and chargers in the warehouse, and the three challenges (drone conflicts, moving forklifts, battery and chargers)](docs/problem_overview.png)
 
-The simulator has two entry points. A browser interface (React and Three.js) runs a mission, replays it step by step and shows every drone path, battery level and incident. A command-line benchmark runs seeded experiments and writes the results as CSV files with paired statistical tests.
+The simulator has two entry points. A browser interface runs a mission, replays it step by step and shows every drone path, battery level and incident. A command-line benchmark runs seeded experiments and writes the results as CSV files with paired statistical tests.
 
 | $N = 16$ | $N = 32$ | $N = 64$ |
 |:---:|:---:|:---:|
